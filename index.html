@@ -204,17 +204,19 @@ function boom(t,o){
     og.gain.setValueAtTime(.0001,tg); og.gain.exponentialRampToValueAtTime(o.g*.5,tg+.02); og.gain.exponentialRampToValueAtTime(.0001,tg+.35);
     chain(os,og,p); os.start(tg); os.stop(tg+.4);
   }
-  if(o.sub){
-    const os=ac.createOscillator(), og=gainNode(0);
-    os.frequency.setValueAtTime(o.sub*2.2,t); os.frequency.exponentialRampToValueAtTime(o.sub*.6,t+o.dur*.5);
-    og.gain.setValueAtTime(.0001,t); og.gain.exponentialRampToValueAtTime(o.g*1.1,t+.012); og.gain.exponentialRampToValueAtTime(.0001,t+o.dur*.8);
-    chain(os,og,p); os.start(t); os.stop(t+o.dur);
+  if(o.sub){ // Druckstoß aus tiefem Rauschen: ein Sinus mit fallender Tonhöhe klang nach Bassdrum
+    const b=noiseSrc(brown,t,t+o.dur), og=gainNode(0);
+    b.playbackRate.value=rnd(.7,1.1);
+    og.gain.setValueAtTime(.0001,t); og.gain.exponentialRampToValueAtTime(o.g*2.5,t+.012); og.gain.exponentialRampToValueAtTime(.0001,t+o.dur*.8);
+    chain(b,filt('lowpass',o.sub*2),og,p);
   }
-  if(o.crack){
-    const c=noiseSrc(white,t,t+.12), cg=gainNode(0);
-    cg.gain.setValueAtTime(o.g*.9,t); cg.gain.exponentialRampToValueAtTime(.0001,t+.07);
-    chain(c,filt('highpass',1600),cg,p);
+  if(o.crack){ // breitbandiger Knall, Obergrenze o.hi sinkt mit der Entfernung
+    const c=noiseSrc(white,t,t+.16), cg=gainNode(0);
+    cg.gain.setValueAtTime(o.g*.9,t); cg.gain.exponentialRampToValueAtTime(.0001,t+.14);
+    chain(c,filt('highpass',300),filt('lowpass',o.hi||8000),cg,p);
   }
+  // Nachschläge (Bodenreflexion, Echos): brechen die glatte Hüllkurve, die nach angeschlagenem Fell klang
+  for(let i=0;i<(o.roll||0);i++) boom(t+rnd(.07,.3)*(i+1),{p,g:o.g*rnd(.2,.45),lp:o.lp*rnd(.5,.9),dur:o.dur*rnd(.4,.7),att:.004});
 }
 /* Anflug: Bandpass-Rauschen mit wanderndem Ton, anschwellend, pulsierend */
 function howl(t,dur,p,o){
@@ -261,12 +263,12 @@ function evFar(){ // ferne Abschüsse: erst das Licht, der Schall braucht 9 bis 
 function evMid(){
   const pan=rnd(-1,1), D=dist(rnd(400,1500));
   glowFar(pan,rnd(1.2,2.2)); smokeLevel=Math.min(.6,smokeLevel+.006);
-  boom(ac.currentTime+D.dl,{g:D.g*rnd(1.2,2),lp:D.lp,dur:rnd(1,2.1),pan:pan*.9,sub:rnd(42,60),wet:D.wet,att:D.att});
+  boom(ac.currentTime+D.dl,{g:D.g*rnd(1.2,2),lp:D.lp,dur:rnd(1,2.1),pan:pan*.9,sub:rnd(42,60),wet:D.wet,att:D.att,roll:2});
 }
 function evField(){ // Feldkanone, Flachbahn: schneller als der Schall, kaum Vorwarnung
   const pan=rnd(-.9,.9), m=rnd(30,250), D=dist(m), k=D.g*1.8, ti=ac.currentTime+.25, ta=ti+D.dl, p=out(pan,D.wet,true);
   howl(ta-.2,.2,p,{f0:1700,f1:4600,q:6,g:1.6*k});
-  boom(ta,{p,g:.62*k,lp:Math.min(1900,D.lp),dur:.75,sub:72,crack:true,att:D.att});
+  boom(ta,{p,g:.62*k,lp:Math.min(1900,D.lp),dur:.75,sub:72,crack:true,hi:D.lp,roll:2,att:D.att});
   debris(ta+.15,1.2,p,.12*k,2400);
   const G=dist(rnd(4000,7000)); boom(ta+rnd(.5,.9),{g:G.g*1.5,lp:G.lp*1.5,dur:.5,pan,wet:G.wet,att:G.att}); // der Abschuss kommt erst nach dem Einschlag an
   later(ti,()=>impact(pan,.6,m));
@@ -274,7 +276,7 @@ function evField(){ // Feldkanone, Flachbahn: schneller als der Schall, kaum Vor
 function evHow(){ // Haubitze und Mörser, Steilfeuer: langes, pulsierendes Anrauschen
   const pan=rnd(-.9,.9), m=rnd(30,250), D=dist(m), k=D.g*1.8, dur=rnd(2.4,4.8), ti=ac.currentTime+.05+dur, ta=ti+D.dl, p=out(pan,D.wet,true);
   howl(ta-dur,dur,p,{f0:rnd(1200,1600),f1:rnd(420,560),q:5,g:2.3*k,trem:rnd(5,8),depth:.3});
-  boom(ta,{p,g:.9*k,lp:Math.min(950,D.lp),dur:2.3,sub:46,crack:true,att:D.att,ground:D.dl-m/1500});
+  boom(ta,{p,g:.9*k,lp:Math.min(950,D.lp),dur:2.3,sub:46,crack:true,hi:D.lp,roll:3,att:D.att,ground:D.dl-m/1500});
   debris(ta+.3,2.4,p,.16*k,1800);
   if(m<60) deafen(ta,.3);
   later(ti,()=>impact(pan,1.1,m));
@@ -283,7 +285,7 @@ function evHeavy(){ // schwerstes Kaliber: rollt heran wie ein Zug
   const pan=rnd(-.5,.5), m=rnd(80,300), D=dist(m), k=D.g*1.8, dur=rnd(6,8), ti=ac.currentTime+.05+dur, ta=ti+D.dl, p=out(pan,D.wet,true);
   howl(ta-dur,dur,p,{f0:330,f1:120,q:1.4,g:4.2*k,trem:11,depth:.4});
   howl(ta-dur,dur,p,{f0:900,f1:380,q:3,g:1.1*k,trem:11,depth:.4});
-  boom(ta,{p,g:1.3*k,lp:520,dur:4.6,sub:31,crack:true,att:D.att,ground:D.dl-m/1500});
+  boom(ta,{p,g:1.3*k,lp:520,dur:4.6,sub:31,crack:true,hi:D.lp,roll:3,att:D.att,ground:D.dl-m/1500});
   boom(ta+.09,{g:.8*k,lp:1400,dur:1.6,pan:-pan,wet:.6});
   debris(ta+.5,3.6,p,.2*k,1400);
   deafen(ta,1);
@@ -292,7 +294,7 @@ function evHeavy(){ // schwerstes Kaliber: rollt heran wie ein Zug
 function evShr(){ // Schrapnell: Windstoß, Knall in der Luft über dem Hörer, surrende Kugeln
   const pan=rnd(-.9,.9), m=rnd(40,200), D=dist(m), k=D.g*1.8, ti=ac.currentTime+.9, ta=ti+D.dl, p=out(pan,D.wet,true,1);
   howl(ta-.85,.85,p,{f0:800,f1:2600,q:2.5,g:1.1*k});
-  boom(ta,{p,g:.42*k,lp:Math.min(2600,D.lp),dur:.3,crack:true,att:D.att});
+  boom(ta,{p,g:.42*k,lp:Math.min(2600,D.lp),dur:.3,crack:true,hi:D.lp,att:D.att});
   debris(ta+.05,.9,p,.1*k,3200);
   later(ti,()=>airburst(pan));
 }
@@ -302,7 +304,7 @@ function evOver(){ // Überflieger: zieht über den Graben nach hinten und schl�
   howl(t0,dur,p,{f0:f*1.25,f1:f*.8,q:3,g:rnd(.6,1.4),over:true});
   const D=dist(rnd(1500,4000)), tb=t0+dur+rnd(2,6)+D.dl;
   later(tb-.1,()=>{ const pb=out(pan,D.wet,true); if(pb.positionZ) pb.positionZ.value=2; // Einschlag hinter dem Hörer
-    boom(tb,{p:pb,g:D.g*1.6,lp:D.lp,dur:rnd(1,2),sub:rnd(42,60),att:D.att}); });
+    boom(tb,{p:pb,g:D.g*1.6,lp:D.lp,dur:rnd(1,2),sub:rnd(42,60),roll:2,att:D.att}); });
 }
 const EV={far:evFar,mid:evMid,field:evField,how:evHow,heavy:evHeavy,shr:evShr,over:evOver};
 
