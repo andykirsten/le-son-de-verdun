@@ -7,7 +7,8 @@ Browseranwendung: Audiosimulation des deutschen Feuerschlags vom 21. Februar 191
 
 - Eine einzige Datei `index.html`, kein Build-Schritt, keine Abhängigkeiten außer zwei Google-Fonts.
 - Klang: Web Audio API, alles synthetisiert (gefiltertes Rauschen, Sinusstöße, Faltungshall), keine Samples.
-- Bild: Canvas 2D, Winterlandschaft, Mündungsfeuer am Horizont, Einschläge, Rauch, Bäume werden zu Stümpfen.
+- Bild: Canvas 2D im Kohle- und Tuschestil (monochrom, kalt): kratzige Mehrfachlinien, Schraffur- und Körnungsmuster aus Offscreen-Kacheln, Nebelbänder, schwere Vignette. Bäume in drei Stufen (heil, entastet, Splitterstumpf), Krater mit Pfützen, Boden wird mit `ruin` zu schraffiertem Schlamm.
+- Bildrate gemessen (Chrome, Desktop): 60/s bei Volllast, 54/s mit 4-fach gedrosselter CPU und DPR 2. Auf echten Mobilgeräten nicht geprüft.
 - Raum: nahe Ereignisse über HRTF (`PannerNode`), ferne über Stereo; Hallanteil je Ereignis; `tanh`-Sättigung vor dem Kompressor.
 - Gemessen, nicht abgehört: Spitzen bei Lautstärke 45 unter −12 dBFS, Kompressor im Trommelfeuer im Mittel −4 dB. Die Klangbalance wurde nie nach Gehör geprüft, Pegel in `boom`, `howl`, `debris` und der Grollschicht (`rumA`, `rumB`) bleiben Schätzwerte.
 
@@ -23,7 +24,12 @@ Browseranwendung: Audiosimulation des deutschen Feuerschlags vom 21. Februar 191
 - `evHow`: Haubitze / 21-cm-Mörser, 2,4–4,8 s pulsierender Anflug.
 - `evHeavy`: 38 / 42 cm, 6–8 s Anrollen "wie ein Schnellzug", danach `deafen()` (dumpfes Gehör, Pfeifton).
 - `evShr`: Schrapnell, Windstoß, Luftdetonation, surrende Kugeln.
-- `frame()`: Zeichenschleife.
+- `frame()`: Zeichenschleife, zeichnet jedes Bild alles neu (keine zwischengespeicherte Ebene).
+- `tone(v,a)`: einzige Farbquelle der Szene, Tonwert 0 (Tusche) bis 1 (Kreide). Im harten Blitz (`hard`) liefert sie nur Schwarz, `bg()` brennt Himmel, Boden und Pfützen weiß aus.
+- `scratch(p,w,n,sd,amp)`: Linienzug mehrfach mit Versatz aus der festen Tabelle `JT`; `boil` lässt die Linien 6-mal je Sekunde atmen.
+- `grainPat`, `hatchPat`, `crossPat`, `fogC`: Texturen, einmal beim Start erzeugt.
+- `glowFar`, `impact`, `airburst`: einzige Schnittstelle vom Klang zum Bild.
+- Harter Blitz: 70 ms, höchstens zwei je Sekunde (`hardEnd`, echte Uhrzeit). Mit `#damp` entfallen harter Blitz, Shake, Nachzittern der Bäume (`wob`) und das Atmen von Linien und Körnung.
 
 ## Historische Grundlage
 
